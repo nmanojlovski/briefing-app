@@ -2,7 +2,8 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp) // generates the Room database code
+    alias(libs.plugins.ksp) // generates the Room and Hilt code
+    alias(libs.plugins.hilt) // dependency injection
 }
 
 android {
@@ -36,6 +37,12 @@ android {
     buildFeatures {
         compose = true
     }
+    // Two test libraries ship the same licence files; keep one copy instead of failing the build.
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
 }
 
 dependencies {
@@ -58,7 +65,13 @@ dependencies {
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
+    implementation(libs.hilt.android)
+    // The same coroutines version as kotlinx-coroutines-test below; a mismatch breaks the device tests.
+    implementation(libs.kotlinx.coroutines.android)
+    ksp(libs.hilt.compiler)
     testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.espresso.core)

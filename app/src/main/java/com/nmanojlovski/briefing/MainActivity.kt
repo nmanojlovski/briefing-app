@@ -12,9 +12,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
-import androidx.compose.animation.fadeIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -31,7 +31,24 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.nmanojlovski.briefing.feature.briefing.BASE_URL
+import com.nmanojlovski.briefing.feature.briefing.BriefingViewModel
+import com.nmanojlovski.briefing.feature.briefing.HistoryScreen
+import com.nmanojlovski.briefing.feature.briefing.ReaderScreen
+import com.nmanojlovski.briefing.feature.briefing.briefingFileName
+import com.nmanojlovski.briefing.feature.briefing.scheduleDailyCheck
+import com.nmanojlovski.briefing.feature.budget.BudgetEntryScreen
+import com.nmanojlovski.briefing.feature.budget.BudgetScreen
+import com.nmanojlovski.briefing.feature.budget.BudgetViewModel
+import com.nmanojlovski.briefing.feature.budget.summarize
+import com.nmanojlovski.briefing.feature.home.HomeScreen
+import com.nmanojlovski.briefing.feature.home.ThemeCurtain
+import com.nmanojlovski.briefing.feature.wheel.WheelScreen
+import com.nmanojlovski.briefing.feature.wheel.WheelViewModel
+import com.nmanojlovski.briefing.settings.SettingsViewModel
+import com.nmanojlovski.briefing.settings.ThemeMode
 import com.nmanojlovski.briefing.ui.theme.BriefingTheme
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import java.time.YearMonth
@@ -52,10 +69,14 @@ const val EXTRA_URL = "briefing_url"
 private val LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
 private val DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
 
+// @AndroidEntryPoint lets Hilt build this activity's ViewModels (they're @HiltViewModel).
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
-    // `by viewModels()` creates the ViewModel once and gives back the same one after a rotation.
+    // `by viewModels()` creates each ViewModel once and gives back the same one after a rotation.
     private val viewModel: BriefingViewModel by viewModels()
     private val budgetViewModel: BudgetViewModel by viewModels()
+    private val wheelViewModel: WheelViewModel by viewModels()
+    private val settingsViewModel: SettingsViewModel by viewModels()
 
     // Shows Android's "Allow notifications?" dialog. We don't need to react to the answer.
     private val askNotificationPermission =
@@ -86,7 +107,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             // The sun/moon button on the main menu decides light or dark.
-            val dark = when (viewModel.themeMode) {
+            val dark = when (settingsViewModel.themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
@@ -103,7 +124,7 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(switchingToDark) {
                 val toDark = switchingToDark ?: return@LaunchedEffect
                 delay(250)                    // the curtain is fully closed
-                viewModel.setDarkMode(toDark) // the colours change behind it
+                settingsViewModel.setDarkMode(toDark) // the colours change behind it
                 delay(300)                    // let the screen settle
                 switchingToDark = null        // open the curtain again
             }
@@ -121,6 +142,7 @@ class MainActivity : ComponentActivity() {
                     BriefingApp(
                         viewModel,
                         budgetViewModel,
+                        wheelViewModel,
                         openFirst,
                         isDark = dark,
                         onToggleTheme = { if (switchingToDark == null) switchingToDark = !dark }
@@ -144,6 +166,7 @@ class MainActivity : ComponentActivity() {
 fun BriefingApp(
     viewModel: BriefingViewModel,
     budgetViewModel: BudgetViewModel,
+    wheelViewModel: WheelViewModel,
     openFirst: ReaderRoute?,
     isDark: Boolean,
     onToggleTheme: () -> Unit
@@ -189,12 +212,13 @@ fun BriefingApp(
                 title = route.title,
                 url = route.url,
                 archived = briefingFileName(route.url) in viewModel.archived,
+                loadPage = viewModel::loadPage,
                 onToggleArchive = { viewModel.toggleArchive(route.url) },
                 onBack = { navController.navigateUp() }
             )
         }
         composable<WheelRoute> {
-            WheelScreen(onBack = { navController.navigateUp() })
+            WheelScreen(viewModel = wheelViewModel, onBack = { navController.navigateUp() })
         }
         composable<BudgetRoute> {
             BudgetScreen(
