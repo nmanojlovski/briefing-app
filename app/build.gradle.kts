@@ -9,7 +9,11 @@ plugins {
 android {
     namespace = "com.nmanojlovski.briefing"
     compileSdk {
-        version = release(37)
+        // 37.1 = Android 17 SDK with its first minor update; newer Compose versions need it.
+        // Only affects which APIs the compiler knows; the phone behaviour follows targetSdk.
+        version = release(37) {
+            minorApiLevel = 1
+        }
     }
 
     defaultConfig {
