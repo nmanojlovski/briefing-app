@@ -11,7 +11,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.nmanojlovski.briefing.ui.theme.BriefingTheme
+import com.nmanojlovski.briefing.ui.theme.PersonalAppTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -46,7 +46,7 @@ class BudgetScreensTest {
 
     @Test
     fun anEmptyMonthTellsYouHowToStart() {
-        compose.setContent { BriefingTheme { BudgetScreen(viewModel, onAdd = {}, onEdit = {}, onBack = {}) } }
+        compose.setContent { PersonalAppTheme { BudgetScreen(viewModel, onAdd = {}, onEdit = {}, onBack = {}) } }
 
         compose.onNodeWithText("Nothing spent this month.").assertExists()
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Tap + to add one", substring = true))
@@ -65,7 +65,7 @@ class BudgetScreensTest {
                 )
             )
         }
-        compose.setContent { BriefingTheme { BudgetScreen(viewModel, onAdd = {}, onEdit = {}, onBack = {}) } }
+        compose.setContent { PersonalAppTheme { BudgetScreen(viewModel, onAdd = {}, onEdit = {}, onBack = {}) } }
 
         // The list is long (balance, charts, entries), so scroll down to the entry first.
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Groceries"))
@@ -76,7 +76,7 @@ class BudgetScreensTest {
     @Test
     fun fillingInTheFormSavesAnEntry() {
         var done = false
-        compose.setContent { BriefingTheme { BudgetEntryScreen(viewModel, entryId = 0, onDone = { done = true }) } }
+        compose.setContent { PersonalAppTheme { BudgetEntryScreen(viewModel, entryId = 0, onDone = { done = true }) } }
 
         compose.onNodeWithText("Amount").performTextInput("450")
         compose.onNodeWithText("Transport").performScrollTo().performClick()

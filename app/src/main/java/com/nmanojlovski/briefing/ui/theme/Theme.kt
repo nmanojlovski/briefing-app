@@ -67,7 +67,7 @@ private val DarkColors = darkColorScheme(
 )
 
 @Composable
-fun BriefingTheme(
+fun PersonalAppTheme(
     darkTheme: Boolean = isSystemInDarkTheme(), // follows the phone's dark mode setting
     content: @Composable () -> Unit
 ) {

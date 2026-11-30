@@ -62,7 +62,7 @@ fun BriefingWebView(url: String, loadPage: suspend (String) -> String?, modifier
                 factory = {
                     // The page picks light or dark CSS from the theme of the WebView's context.
                     // ContextThemeWrapper reads the app theme afresh, so it matches the current mode.
-                    WebView(ContextThemeWrapper(it, R.style.Theme_Briefing)).apply {
+                    WebView(ContextThemeWrapper(it, R.style.Theme_PersonalApp)).apply {
                         setBackgroundColor(Color.TRANSPARENT) // no white flash in dark mode
                         webViewClient = object : WebViewClient() {
                             override fun onPageStarted(view: WebView?, pageUrl: String?, favicon: Bitmap?) {

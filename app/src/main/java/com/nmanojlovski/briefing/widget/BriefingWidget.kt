@@ -53,7 +53,9 @@ interface WidgetUpdater {
 
 // A widget problem must never break the app or the background check, hence runCatching.
 @Singleton
-class GlanceWidgetUpdater @Inject constructor(@ApplicationContext private val context: Context) : WidgetUpdater {
+class GlanceWidgetUpdater @Inject constructor(
+    @param:ApplicationContext private val context: Context
+) : WidgetUpdater {
     override suspend fun update() {
         runCatching { BriefingWidget().updateAll(context) }
     }

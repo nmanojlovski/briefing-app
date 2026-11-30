@@ -1,6 +1,7 @@
 package com.nmanojlovski.briefing.feature.briefing
 
 import android.content.Context
+import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -45,7 +46,7 @@ interface BriefingRepository {
 // @Singleton + @Inject constructor: Hilt creates one for the whole app.
 @Singleton
 class DefaultBriefingRepository @Inject constructor(
-    @ApplicationContext private val context: Context,
+    @param:ApplicationContext private val context: Context,
     private val api: BriefingApi,
     private val json: Json
 ) : BriefingRepository {
@@ -83,10 +84,10 @@ class DefaultBriefingRepository @Inject constructor(
             ?: emptySet()
 
     override fun saveArchived(files: Set<String>) {
-        context.getSharedPreferences(ARCHIVE_PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putStringSet(KEY_ARCHIVED_FILES, files)
-            .apply()
+        // edit { }: change the values inside the braces, then save them in the background.
+        context.getSharedPreferences(ARCHIVE_PREFS, Context.MODE_PRIVATE).edit {
+            putStringSet(KEY_ARCHIVED_FILES, files)
+        }
     }
 
     // index.json and other files are left alone.

@@ -3,11 +3,7 @@ package com.nmanojlovski.briefing.settings
 import android.app.UiModeManager
 import android.content.Context
 import android.os.Build
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.lifecycle.ViewModel
-import dagger.hilt.android.lifecycle.HiltViewModel
+import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -28,21 +24,23 @@ interface SettingsRepository {
 }
 
 @Singleton
-class DefaultSettingsRepository @Inject constructor(@ApplicationContext private val context: Context) : SettingsRepository {
+class DefaultSettingsRepository @Inject constructor(
+    @param:ApplicationContext private val context: Context
+) : SettingsRepository {
     override fun loadThemeMode(): ThemeMode {
         val name = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_THEME, null)
         return ThemeMode.entries.find { it.name == name } ?: ThemeMode.SYSTEM
     }
 
     override fun saveThemeMode(mode: ThemeMode) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putString(KEY_THEME, mode.name)
-            .apply()
+        // edit { }: change the values inside the braces, then save them in the background.
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putString(KEY_THEME, mode.name)
+        }
         applyThemeMode(mode)
     }
 
-    // The app's own screens follow ThemeMode through BriefingTheme (see MainActivity).
+    // The app's own screens follow ThemeMode through PersonalAppTheme (see MainActivity).
     // Since Android 12 we can also tell Android itself which mode this app wants. Then the
     // briefing pages switch too (they use the CSS prefers-color-scheme), and Android remembers it.
     private fun applyThemeMode(mode: ThemeMode) {
@@ -55,18 +53,5 @@ class DefaultSettingsRepository @Inject constructor(@ApplicationContext private 
                 }
             )
         }
-    }
-}
-
-// The theme for MainActivity.
-@HiltViewModel
-class SettingsViewModel @Inject constructor(private val repository: SettingsRepository) : ViewModel() {
-    var themeMode by mutableStateOf(repository.loadThemeMode())
-        private set
-
-    // The sun/moon button: light or dark from now on, instead of following the phone.
-    fun setDarkMode(dark: Boolean) {
-        themeMode = if (dark) ThemeMode.DARK else ThemeMode.LIGHT
-        repository.saveThemeMode(themeMode)
     }
 }

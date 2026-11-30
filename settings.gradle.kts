@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Briefing"
+rootProject.name = "PersonalApp"
 include(":app")
