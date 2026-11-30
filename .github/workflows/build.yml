@@ -77,7 +77,8 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: ./gradlew connectedDebugAndroidTest
+          # DemoTour is the slow walkthrough for the demo video (demo-video.yml), not a test.
+          script: ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.nmanojlovski.briefing.DemoTour
 
       - name: Upload test report
         if: failure()

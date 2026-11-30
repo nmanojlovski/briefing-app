@@ -49,7 +49,8 @@ screen widget and a daily notification, a monthly budget with charts, and a spin
 | Background work | WorkManager (self-rescheduling one-time work) |
 | Widget | Jetpack Glance 1.2 |
 | Graphics | Compose `Canvas`: charts, the wheel, the sky |
-| Tests | JUnit unit tests, run on every push by GitHub Actions |
+| Tests | JUnit + coroutines-test with fakes, Room in-memory tests, Compose UI tests |
+| CI | GitHub Actions: unit tests and an APK on every push, device tests on an emulator |
 | Min / target SDK | 26 (Android 8.0) / 37 |
 
 ## Architecture
@@ -61,7 +62,8 @@ The app follows the MVVM pattern recommended for Android, in three layers:
 - **Repositories**: the only classes that touch the network, files, Room or SharedPreferences.
 
 **Hilt** creates the shared objects once (Retrofit, the Room database, the repositories) and
-injects them into the classes that need them. The background worker and the widget are created
+injects them into the classes that need them. Repositories are interfaces bound to their real
+classes in `di/RepositoryModule.kt`, so tests can hand the ViewModels fakes instead. The background worker and the widget are created
 by Android itself, so they get their dependencies through an `@EntryPoint`.
 
 ```mermaid
@@ -114,8 +116,14 @@ All code is in `app/src/main/java/com/nmanojlovski/briefing/`:
 | `ui/` | Theme and shared components |
 | root | `PersonalApp` (Hilt), `MainActivity` (navigation, light/dark switch) |
 
-Unit tests are in `app/src/test/`, in the same packages: notification timing, the clean-up rules,
-wheel maths, budget totals and the sunrise/sunset calculation.
+## Tests
+
+| Kind | Where | What |
+|---|---|---|
+| Unit tests (JVM) | `app/src/test/` | All four ViewModels with fake repositories; notification timing, archive clean-up rules, budget totals, wheel maths, sunrise/sunset |
+| Device tests | `app/src/androidTest/` | The Room DAO with an in-memory database; the budget screens through Compose UI tests (empty month, an entry in the list, filling in the form) |
+
+Both run on every push: unit tests directly, device tests on an Android emulator.
 
 ## Building
 
@@ -125,8 +133,9 @@ wheel maths, budget totals and the sunrise/sunset calculation.
 From the command line:
 
 ```bash
-./gradlew testDebugUnitTest   # unit tests
-./gradlew assembleDebug       # APK in app/build/outputs/apk/debug/
+./gradlew testDebugUnitTest          # unit tests
+./gradlew connectedDebugAndroidTest  # device tests (phone or emulator connected)
+./gradlew assembleDebug              # APK in app/build/outputs/apk/debug/
 ```
 
 Every push also builds the app on GitHub Actions; the debug APK can be downloaded from the run's
