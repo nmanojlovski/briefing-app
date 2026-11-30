@@ -18,6 +18,7 @@ import com.nmanojlovski.briefing.EXTRA_URL
 import com.nmanojlovski.briefing.MainActivity
 import com.nmanojlovski.briefing.R
 import com.nmanojlovski.briefing.di.AppEntryPoint
+import dagger.hilt.android.EntryPointAccessors
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime

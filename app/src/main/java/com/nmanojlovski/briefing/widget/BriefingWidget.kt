@@ -32,9 +32,13 @@ import com.nmanojlovski.briefing.di.AppEntryPoint
 import com.nmanojlovski.briefing.feature.briefing.BriefingEntry
 import com.nmanojlovski.briefing.ui.theme.Navy
 import com.nmanojlovski.briefing.ui.theme.Sun
+import dagger.hilt.android.EntryPointAccessors
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import javax.inject.Inject
+import javax.inject.Singleton
 
 // ===================== Home screen widget =====================
 // A widget isn't drawn by the app: the home screen (launcher) shows it, even when the app is closed.

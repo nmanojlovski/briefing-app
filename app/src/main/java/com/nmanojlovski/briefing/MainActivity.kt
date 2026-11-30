@@ -48,6 +48,7 @@ import com.nmanojlovski.briefing.feature.wheel.WheelViewModel
 import com.nmanojlovski.briefing.settings.SettingsViewModel
 import com.nmanojlovski.briefing.settings.ThemeMode
 import com.nmanojlovski.briefing.ui.theme.BriefingTheme
+import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
 import java.time.YearMonth
