@@ -44,48 +44,78 @@ screen widget and a daily notification, a monthly budget with charts, and a spin
 | UI | Jetpack Compose, Material 3, Navigation Compose with type-safe routes |
 | Networking | Retrofit 3 + kotlinx.serialization |
 | Storage | Room 2.8 (KSP), files in app storage, SharedPreferences |
+| Architecture | MVVM with repositories, feature packages |
+| Dependency injection | Hilt (incl. `@EntryPoint` for the worker and the widget) |
 | Background work | WorkManager (self-rescheduling one-time work) |
 | Widget | Jetpack Glance 1.2 |
 | Graphics | Compose `Canvas`: charts, the wheel, the sky |
 | Tests | JUnit unit tests, run on every push by GitHub Actions |
 | Min / target SDK | 26 (Android 8.0) / 37 |
 
-## How it fits together
+## Architecture
+
+The app follows the MVVM pattern recommended for Android, in three layers:
+
+- **UI**: Compose screens. They only show state and report clicks.
+- **ViewModels** (`@HiltViewModel`): hold each screen's state and survive screen rotation.
+- **Repositories**: the only classes that touch the network, files, Room or SharedPreferences.
+
+**Hilt** creates the shared objects once (Retrofit, the Room database, the repositories) and
+injects them into the classes that need them. The background worker and the widget are created
+by Android itself, so they get their dependencies through an `@EntryPoint`.
 
 ```mermaid
-flowchart LR
-    Routine["Cloud routine<br/>(every day at 9:00)"] -->|"briefing HTML + index.json"| Pages["GitHub Pages"]
-    Pages -->|"Retrofit"| Data["BriefingData.kt<br/>fetchIndex / loadPage"]
-    Data --> Files[("Saved files<br/>in app storage")]
-    Data --> VM["BriefingViewModel"]
-    Worker["DailyCheck.kt<br/>WorkManager, 9:00–13:00"] --> Data
-    Worker --> Notification["Notification"]
-    Files --> Widget["BriefingWidget.kt<br/>(Glance)"]
-    VM --> UI["Compose screens"]
-    Room[("Room: budget.db")] --> BudgetVM["BudgetViewModel"] --> UI
+flowchart TB
+    subgraph UI["UI (Jetpack Compose)"]
+        Home["HomeScreen"]
+        Briefings["BriefingScreens"]
+        Budget["BudgetScreen / BudgetEntryScreen"]
+        Wheel["WheelScreen"]
+    end
+    subgraph VM["ViewModels (@HiltViewModel)"]
+        BVM["BriefingViewModel"]
+        BuVM["BudgetViewModel"]
+        WVM["WheelViewModel"]
+        SVM["SettingsViewModel"]
+    end
+    subgraph Data["Repositories (@Singleton)"]
+        BR["BriefingRepository"]
+        BuR["BudgetRepository"]
+        WR["WheelRepository"]
+        SR["SettingsRepository"]
+    end
+    Briefings --> BVM --> BR
+    Home --> BVM
+    Home --> SVM --> SR
+    Budget --> BuVM --> BuR --> Room[("Room: budget.db")]
+    Wheel --> WVM --> WR --> Prefs[("SharedPreferences")]
+    BR --> Api["Retrofit → GitHub Pages"]
+    BR --> Files[("Saved briefings")]
+    Worker["DailyCheck worker"] -. "@EntryPoint" .-> BR
+    Widget["Home screen widget"] -. "@EntryPoint" .-> BR
 ```
+
+The briefings themselves come from a scheduled cloud job that writes each day's briefing and
+`index.json` to GitHub Pages ([daily-briefing](https://github.com/nmanojlovski/daily-briefing)).
 
 ## Project structure
 
 All code is in `app/src/main/java/com/nmanojlovski/briefing/`:
 
-| File | What it does |
+| Package | What's in it |
 |---|---|
-| `MainActivity.kt` | Navigation between screens, light/dark switch |
-| `Screens.kt` | Main menu, list of briefings, briefing reader |
-| `BriefingData.kt` | Downloading and saving `index.json` and briefing pages, `BriefingViewModel` |
-| `BriefingWebView.kt` | Shows a briefing (online or the saved copy) |
-| `DailyCheck.kt` | Background check and notification |
-| `BriefingWidget.kt` | Home screen widget |
-| `Archive.kt` | Archive and the 10-day clean-up |
-| `BudgetData.kt` | Room database, `BudgetViewModel`, monthly totals |
-| `BudgetScreen.kt`, `BudgetEntryScreen.kt`, `BudgetCharts.kt` | Budget screens and charts |
-| `WheelScreen.kt` | Spin the wheel |
-| `Sky.kt` | Sunrise/sunset calculation and the sky drawing |
-| `ThemeSetting.kt`, `ui/theme/` | Colours, fonts, light/dark mode |
+| `feature/briefing/` | Briefing list and reader, `BriefingRepository`, `BriefingViewModel`, archive rules, the daily background check and notification |
+| `feature/budget/` | Room database, `BudgetRepository`, `BudgetViewModel`, monthly totals, screens and charts |
+| `feature/wheel/` | Spin the wheel, `WheelRepository` and `WheelViewModel` |
+| `feature/home/` | Main menu and the time-of-day sky |
+| `settings/` | Light/dark mode: `SettingsRepository` and `SettingsViewModel` |
+| `widget/` | Home screen widget (Glance) |
+| `di/` | Hilt module (Retrofit, Room) and the entry point for the worker and the widget |
+| `ui/` | Theme and shared components |
+| root | `PersonalApp` (Hilt), `MainActivity` (navigation, light/dark switch) |
 
-Unit tests are in `app/src/test/`: notification timing, the clean-up rules, wheel maths, budget
-totals and the sunrise/sunset calculation.
+Unit tests are in `app/src/test/`, in the same packages: notification timing, the clean-up rules,
+wheel maths, budget totals and the sunrise/sunset calculation.
 
 ## Building
 
