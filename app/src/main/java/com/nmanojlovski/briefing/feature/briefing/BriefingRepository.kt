@@ -16,28 +16,46 @@ private const val INDEX_FILE = "index.json"
 private const val ARCHIVE_PREFS = "archive"
 private const val KEY_ARCHIVED_FILES = "files"
 
-// The one place that knows where briefings come from and where they're kept:
-// the website (through BriefingApi), saved copies in the app's private storage (filesDir),
-// and the archive list (SharedPreferences). ViewModels, the background check and the widget
-// all go through this class instead of touching files or the network themselves.
-//
-// @Singleton + @Inject constructor: Hilt creates one BriefingRepository for the whole app and
-// passes it to everyone who asks for it in their own constructor.
+// The one place that knows where briefings come from and where they're kept.
+// ViewModels, the background check and the widget all go through it instead of touching
+// files or the network themselves.
+// It's an interface so tests can swap in a fake (see FakeBriefingRepository in the tests);
+// the real one is DefaultBriefingRepository below, connected in di/RepositoryModule.kt.
+interface BriefingRepository {
+    // Downloads index.json, keeps a copy on the phone and returns the briefings, newest first.
+    suspend fun fetchIndex(): List<BriefingEntry>
+
+    // The list saved by fetchIndex, or null if there is none yet.
+    suspend fun loadSavedIndex(): IndexState.Loaded?
+
+    // Downloads one briefing page and keeps a copy. Without internet it returns the saved copy,
+    // or null if this briefing was never opened before.
+    suspend fun loadPage(url: String): String?
+
+    // The file names of all archived briefings, and saving them (see Archive.kt for the rules).
+    fun loadArchived(): Set<String>
+    fun saveArchived(files: Set<String>)
+
+    // Deletes old saved briefings that aren't archived.
+    suspend fun cleanUpOldBriefings()
+}
+
+// The real repository: the website (through BriefingApi), saved copies in the app's private
+// storage (filesDir) and the archive list (SharedPreferences).
+// @Singleton + @Inject constructor: Hilt creates one for the whole app.
 @Singleton
-class BriefingRepository @Inject constructor(
+class DefaultBriefingRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: BriefingApi,
     private val json: Json
-) {
-    // Downloads index.json, keeps a copy on the phone and returns the briefings, newest first.
-    suspend fun fetchIndex(): List<BriefingEntry> {
+) : BriefingRepository {
+    override suspend fun fetchIndex(): List<BriefingEntry> {
         val entries = api.getIndex().sortedByDescending { it.date } // newest first
         saveFile(INDEX_FILE, json.encodeToString(SavedIndex.serializer(), SavedIndex(LocalDateTime.now().toString(), entries)))
         return entries
     }
 
-    // The list saved by fetchIndex, or null if there is none yet.
-    suspend fun loadSavedIndex(): IndexState.Loaded? {
+    override suspend fun loadSavedIndex(): IndexState.Loaded? {
         val text = readFile(INDEX_FILE) ?: return null
         return runCatching {
             val saved = json.decodeFromString(SavedIndex.serializer(), text)
@@ -45,9 +63,7 @@ class BriefingRepository @Inject constructor(
         }.getOrNull()
     }
 
-    // Downloads one briefing page and keeps a copy. Without internet it returns the saved copy,
-    // or null if this briefing was never opened before.
-    suspend fun loadPage(url: String): String? {
+    override suspend fun loadPage(url: String): String? {
         val fileName = briefingFileName(url) // e.g. "2026-11-25.html"
         return try {
             val html = api.getPage(url).string()
@@ -58,24 +74,23 @@ class BriefingRepository @Inject constructor(
         }
     }
 
-    // ----- Archive (see Archive.kt for the rules) -----
+    // ----- Archive -----
 
-    // The file names of all archived briefings.
-    fun loadArchived(): Set<String> =
+    override fun loadArchived(): Set<String> =
         context.getSharedPreferences(ARCHIVE_PREFS, Context.MODE_PRIVATE)
             .getStringSet(KEY_ARCHIVED_FILES, null)
             ?.toSet() // a copy: Android doesn't allow changing the set it returns
             ?: emptySet()
 
-    fun saveArchived(files: Set<String>) {
+    override fun saveArchived(files: Set<String>) {
         context.getSharedPreferences(ARCHIVE_PREFS, Context.MODE_PRIVATE)
             .edit()
             .putStringSet(KEY_ARCHIVED_FILES, files)
             .apply()
     }
 
-    // Deletes old saved briefings that aren't archived. index.json and other files are left alone.
-    suspend fun cleanUpOldBriefings() {
+    // index.json and other files are left alone.
+    override suspend fun cleanUpOldBriefings() {
         withContext(Dispatchers.IO) { // file work happens on a background thread
             val archived = loadArchived()
             val today = LocalDate.now()

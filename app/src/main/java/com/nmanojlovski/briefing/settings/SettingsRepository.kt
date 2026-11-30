@@ -21,15 +21,20 @@ enum class ThemeMode { SYSTEM, LIGHT, DARK }
 private const val PREFS = "settings"
 private const val KEY_THEME = "theme"
 
-// Reads and saves app settings (for now only the theme).
+// Reads and saves app settings (for now only the theme). An interface so tests can use a fake.
+interface SettingsRepository {
+    fun loadThemeMode(): ThemeMode
+    fun saveThemeMode(mode: ThemeMode)
+}
+
 @Singleton
-class SettingsRepository @Inject constructor(@ApplicationContext private val context: Context) {
-    fun loadThemeMode(): ThemeMode {
+class DefaultSettingsRepository @Inject constructor(@ApplicationContext private val context: Context) : SettingsRepository {
+    override fun loadThemeMode(): ThemeMode {
         val name = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_THEME, null)
         return ThemeMode.entries.find { it.name == name } ?: ThemeMode.SYSTEM
     }
 
-    fun saveThemeMode(mode: ThemeMode) {
+    override fun saveThemeMode(mode: ThemeMode) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_THEME, mode.name)

@@ -12,18 +12,24 @@ import javax.inject.Singleton
 private const val PREFS = "wheel"
 private const val KEY_NAMES = "names"
 
-// Saves the wheel's names in SharedPreferences: a small key-value store on the phone,
+// Where the wheel's names are kept. An interface so tests can use a fake.
+interface WheelRepository {
+    fun loadNames(): List<String>
+    fun saveNames(names: List<String>)
+}
+
+// Saves the names in SharedPreferences: a small key-value store on the phone,
 // good for a few settings or a short list.
 @Singleton
-class WheelRepository @Inject constructor(@ApplicationContext private val context: Context) {
-    fun loadNames(): List<String> =
+class SharedPrefsWheelRepository @Inject constructor(@ApplicationContext private val context: Context) : WheelRepository {
+    override fun loadNames(): List<String> =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getString(KEY_NAMES, null)
             ?.split("\n")
             ?.filter { it.isNotBlank() }
             ?: emptyList()
 
-    fun saveNames(names: List<String>) {
+    override fun saveNames(names: List<String>) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_NAMES, names.joinToString("\n")) // names can't contain a line break (single-line field)

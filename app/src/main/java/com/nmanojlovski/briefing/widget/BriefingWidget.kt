@@ -46,10 +46,15 @@ import javax.inject.Singleton
 // note that Text, Column, ... below come from androidx.glance, not androidx.compose.
 
 // Tells the widget to redraw itself with the saved list. Called after the app or the
-// background check downloads index.json. A widget problem must never break those, hence runCatching.
+// background check downloads index.json. An interface so ViewModel tests can use a fake.
+interface WidgetUpdater {
+    suspend fun update()
+}
+
+// A widget problem must never break the app or the background check, hence runCatching.
 @Singleton
-class WidgetUpdater @Inject constructor(@ApplicationContext private val context: Context) {
-    suspend fun update() {
+class GlanceWidgetUpdater @Inject constructor(@ApplicationContext private val context: Context) : WidgetUpdater {
+    override suspend fun update() {
         runCatching { BriefingWidget().updateAll(context) }
     }
 }
