@@ -47,7 +47,7 @@ import com.nmanojlovski.briefing.feature.wheel.WheelScreen
 import com.nmanojlovski.briefing.feature.wheel.WheelViewModel
 import com.nmanojlovski.briefing.settings.SettingsViewModel
 import com.nmanojlovski.briefing.settings.ThemeMode
-import com.nmanojlovski.briefing.ui.theme.BriefingTheme
+import com.nmanojlovski.briefing.ui.theme.PersonalAppTheme
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.serialization.Serializable
@@ -137,9 +137,9 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            BriefingTheme(darkTheme = dark) {
+            PersonalAppTheme(darkTheme = dark) {
                 Box(Modifier.fillMaxSize()) {
-                    BriefingApp(
+                    AppNavHost(
                         viewModel,
                         budgetViewModel,
                         wheelViewModel,
@@ -163,7 +163,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun BriefingApp(
+fun AppNavHost(
     viewModel: BriefingViewModel,
     budgetViewModel: BudgetViewModel,
     wheelViewModel: WheelViewModel,
