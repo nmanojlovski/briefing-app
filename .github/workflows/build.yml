@@ -1,0 +1,49 @@
+# Builds the app and runs the unit tests on every push, so a broken build shows up right away.
+# The debug APK is attached to each run (Actions tab → the run → Artifacts) and can be
+# installed on a phone directly.
+name: Build
+
+on:
+  push:
+  workflow_dispatch: # adds a "Run workflow" button on the Actions tab
+
+# A newer push to the same branch cancels the run that's still going.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # The same Java version Android Studio uses for this project (gradle-daemon-jvm.properties).
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+
+      # Caches Gradle's downloads between runs, so later builds are faster.
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Build debug APK
+        run: ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: personal-app-debug
+          path: app/build/outputs/apk/debug/*.apk
+
+      # When tests fail, the full report (which test, which line) is attached too.
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: app/build/reports/tests/
