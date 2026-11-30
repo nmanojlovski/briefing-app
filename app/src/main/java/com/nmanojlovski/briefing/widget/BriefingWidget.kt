@@ -1,4 +1,4 @@
-package com.nmanojlovski.briefing
+package com.nmanojlovski.briefing.widget
 
 import android.content.Context
 import android.content.Intent
@@ -11,7 +11,6 @@ import androidx.glance.GlanceModifier
 import androidx.glance.LocalContext
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
-import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
@@ -26,6 +25,11 @@ import androidx.glance.layout.padding
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import com.nmanojlovski.briefing.EXTRA_TITLE
+import com.nmanojlovski.briefing.EXTRA_URL
+import com.nmanojlovski.briefing.MainActivity
+import com.nmanojlovski.briefing.di.AppEntryPoint
+import com.nmanojlovski.briefing.feature.briefing.BriefingEntry
 import com.nmanojlovski.briefing.ui.theme.Navy
 import com.nmanojlovski.briefing.ui.theme.Sun
 import java.time.LocalDate
@@ -39,22 +43,22 @@ import java.util.Locale
 
 // Tells the widget to redraw itself with the saved list. Called after the app or the
 // background check downloads index.json. A widget problem must never break those, hence runCatching.
-suspend fun updateWidgets(context: Context) {
-    runCatching { BriefingWidget().updateAll(context) }
+@Singleton
+class WidgetUpdater @Inject constructor(@ApplicationContext private val context: Context) {
+    suspend fun update() {
+        runCatching { BriefingWidget().updateAll(context) }
+    }
 }
 
 class BriefingWidget : GlanceAppWidget() {
     // Runs whenever the widget needs to be drawn. It only reads the list saved on the phone,
-    // so it's fast and works offline.
+    // so it's fast and works offline. Android creates widgets itself, so Hilt can't pass the
+    // repository into a constructor; AppEntryPoint fetches it instead (see di/AppEntryPoint.kt).
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val latest = loadSavedIndex(context)?.entries?.firstOrNull()
+        val repository = EntryPointAccessors.fromApplication(context, AppEntryPoint::class.java).briefingRepository()
+        val latest = repository.loadSavedIndex()?.entries?.firstOrNull()
         provideContent { WidgetContent(latest) }
     }
-}
-
-// Android finds the widget through this receiver (see <receiver> in AndroidManifest.xml).
-class BriefingWidgetReceiver : GlanceAppWidgetReceiver() {
-    override val glanceAppWidget: GlanceAppWidget = BriefingWidget()
 }
 
 // Navy card: "DAILY BRIEFING", the date, and the top 3 headlines. Tapping it opens the briefing.

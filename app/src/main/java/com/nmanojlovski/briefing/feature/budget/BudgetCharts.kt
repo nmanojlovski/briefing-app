@@ -1,4 +1,4 @@
-package com.nmanojlovski.briefing
+package com.nmanojlovski.briefing.feature.budget
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween

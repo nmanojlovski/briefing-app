@@ -1,4 +1,4 @@
-package com.nmanojlovski.briefing
+package com.nmanojlovski.briefing.feature.briefing
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

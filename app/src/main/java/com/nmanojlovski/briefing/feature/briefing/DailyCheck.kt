@@ -1,4 +1,4 @@
-package com.nmanojlovski.briefing
+package com.nmanojlovski.briefing.feature.briefing
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -13,12 +13,18 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.nmanojlovski.briefing.EXTRA_TITLE
+import com.nmanojlovski.briefing.EXTRA_URL
+import com.nmanojlovski.briefing.MainActivity
+import com.nmanojlovski.briefing.R
+import com.nmanojlovski.briefing.di.AppEntryPoint
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.temporal.ChronoUnit
 
-private const val WORK_NAME = "briefing-check"
+private const val WORK_NAME = "daily-briefing-check"
+private const val OLD_WORK_NAME = "briefing-check" // before the worker moved to this package
 private const val CHANNEL_ID = "daily-briefing"
 private const val FIRST_HOUR = 9  // first check at 9:00
 private const val LAST_HOUR = 13  // last check at 13:00
@@ -26,21 +32,27 @@ private const val LAST_HOUR = 13  // last check at 13:00
 // WorkManager runs this in the background, even when the app is closed.
 // Each run checks once, then books the next run itself.
 class BriefingCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    // WorkManager creates workers itself, so Hilt can't pass these into the constructor;
+    // AppEntryPoint fetches them instead (see di/AppEntryPoint.kt).
+    private val app = EntryPointAccessors.fromApplication(context, AppEntryPoint::class.java)
+    private val repository = app.briefingRepository()
+    private val widgets = app.widgetUpdater()
+
     override suspend fun doWork(): Result {
         val today = LocalDate.now().toString() // e.g. "2026-11-26", the same format as index.json
         val todays = try {
-            fetchIndex(applicationContext).find { it.date == today }
+            repository.fetchIndex().find { it.date == today }
         } catch (e: Exception) {
             null // no internet or a server problem: treat it like "not published yet"
         }
         if (todays != null) {
             // Download the page right away, so it's saved on the phone and can be read
             // without internet later (on the bus), even if you never opened the app today.
-            loadPage(applicationContext, todays.fullUrl)
+            repository.loadPage(todays.fullUrl)
             showBriefingNotification(applicationContext, todays)
         }
-        updateWidgets(applicationContext) // the home screen widget shows the newest headlines
-        cleanUpOldBriefings(applicationContext) // delete old saved briefings that aren't archived
+        widgets.update() // the home screen widget shows the newest headlines
+        repository.cleanUpOldBriefings() // delete old saved briefings that aren't archived
 
         // APPEND_OR_REPLACE: queue the next check to start after this one finishes.
         scheduleCheck(applicationContext, foundToday = todays != null, ExistingWorkPolicy.APPEND_OR_REPLACE)
@@ -51,6 +63,8 @@ class BriefingCheckWorker(context: Context, params: WorkerParameters) : Coroutin
 // Called every time the app opens. KEEP: if a check is already booked, leave it alone;
 // if none is (first install, or something went wrong), book one.
 fun scheduleDailyCheck(context: Context) {
+    // A check booked by an older version of the app would look for the worker in its old place and fail.
+    WorkManager.getInstance(context).cancelUniqueWork(OLD_WORK_NAME)
     scheduleCheck(context, foundToday = false, ExistingWorkPolicy.KEEP)
 }
 

@@ -1,4 +1,4 @@
-package com.nmanojlovski.briefing
+package com.nmanojlovski.briefing.feature.briefing
 
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -22,14 +22,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.nmanojlovski.briefing.R
 
+// loadPage downloads the page (and saves a copy), or returns the saved copy when offline.
 @Composable
-fun BriefingWebView(url: String, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
+fun BriefingWebView(url: String, loadPage: suspend (String) -> String?, modifier: Modifier = Modifier) {
     var html by remember { mutableStateOf<String?>(null) } // the page, once we have it
     var notSaved by remember { mutableStateOf(false) }     // offline and never opened before
     var isLoading by remember { mutableStateOf(true) }
@@ -38,7 +38,7 @@ fun BriefingWebView(url: String, modifier: Modifier = Modifier) {
 
     // Runs once for this url: download the page (and save a copy), or read the saved copy when offline.
     LaunchedEffect(url) {
-        val page = loadPage(context, url)
+        val page = loadPage(url)
         html = page
         if (page == null) {
             notSaved = true

@@ -1,4 +1,4 @@
-package com.nmanojlovski.briefing
+package com.nmanojlovski.briefing.feature.budget
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

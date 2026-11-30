@@ -1,6 +1,5 @@
-package com.nmanojlovski.briefing
+package com.nmanojlovski.briefing.feature.wheel
 
-import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -42,7 +41,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -57,7 +55,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -69,13 +66,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nmanojlovski.briefing.ui.components.BackButton
+import com.nmanojlovski.briefing.ui.components.brandTopBarColors
 import com.nmanojlovski.briefing.ui.theme.Navy
 import com.nmanojlovski.briefing.ui.theme.NavyLight
 import com.nmanojlovski.briefing.ui.theme.Sun
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-private const val MAX_NAMES = 20
+const val MAX_NAMES = 20
 
 // Slice colours (background, text), in the app's navy-and-sun style.
 private val SLICE_COLORS = listOf(
@@ -93,13 +92,12 @@ private val SLICE_COLORS = listOf(
 // The names are saved on the phone, so they're still there next time.
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun WheelScreen(onBack: () -> Unit) {
-    val context = LocalContext.current
+fun WheelScreen(viewModel: WheelViewModel, onBack: () -> Unit) {
     val haptics = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
-    // mutableStateListOf: a list that redraws the screen whenever a name is added or removed.
-    val names = remember { mutableStateListOf(*loadNames(context).toTypedArray()) }
+    // The names live in the ViewModel (and are saved by WheelRepository).
+    val names = viewModel.names
     var newName by remember { mutableStateOf("") }
     // How far the wheel has turned, in degrees. Animatable can animate it smoothly to a new value.
     val angle = remember { Animatable(0f) }
@@ -109,15 +107,11 @@ fun WheelScreen(onBack: () -> Unit) {
     fun addName() {
         val name = newName.trim()
         if (name.isEmpty() || names.size >= MAX_NAMES) return
-        names.add(name)
-        saveNames(context, names)
+        viewModel.add(name)
         newName = ""
     }
 
-    fun removeName(index: Int) {
-        names.removeAt(index)
-        saveNames(context, names)
-    }
+    fun removeName(index: Int) = viewModel.removeAt(index)
 
     fun spin() {
         // launch: the animation runs for a few seconds without freezing the screen.
@@ -325,24 +319,4 @@ private fun sliceColors(index: Int, count: Int): Pair<Color, Color> {
     var i = index % SLICE_COLORS.size
     if (index == count - 1 && index > 0 && i == 0) i = 2
     return SLICE_COLORS[i]
-}
-
-// ----- Saved names -----
-// SharedPreferences: a small key-value store on the phone, good for a few settings or a short list.
-
-private const val PREFS = "wheel"
-private const val KEY_NAMES = "names"
-
-private fun loadNames(context: Context): List<String> =
-    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        .getString(KEY_NAMES, null)
-        ?.split("\n")
-        ?.filter { it.isNotBlank() }
-        ?: emptyList()
-
-private fun saveNames(context: Context, names: List<String>) {
-    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        .edit()
-        .putString(KEY_NAMES, names.joinToString("\n")) // names can't contain a line break (single-line field)
-        .apply()
 }
